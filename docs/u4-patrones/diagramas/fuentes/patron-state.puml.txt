@@ -1,0 +1,91 @@
+@startuml
+title Patrón State - Ciclo de vida de una Venta
+allowmixing
+skinparam classAttributeIconSize 0
+skinparam dpi 130
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam linetype ortho
+skinparam ArrowColor #616161
+skinparam class {
+  BackgroundColor #FAFAFA
+  BorderColor #9E9E9E
+  FontColor #424242
+}
+skinparam note {
+  BackgroundColor #FFFDE7
+  BorderColor #BDBDBD
+  FontSize 11
+}
+<style>
+usecase {
+  LineStyle 6-4
+  LineColor #1565C0
+  BackGroundColor #FFFFFF
+  FontColor #1565C0
+  FontStyle bold
+}
+</style>
+
+usecase "State" as COL
+
+class Venta {
+  -idVenta: long
+  -total: BigDecimal
+  -estado: EstadoVenta
+  +anular(): void
+  +despachar(): void
+  ~cambiarEstado(nuevo: EstadoVenta): void
+  +getEstado(): String
+}
+
+interface EstadoVenta <<State>> #E3F2FD ##1565C0 {
+  +anular(venta: Venta): void
+  +despachar(venta: Venta): void
+  +nombre(): String
+}
+
+class VentaPendiente <<State>> #E3F2FD ##1565C0 {
+  +anular(venta: Venta): void
+  +despachar(venta: Venta): void
+  +nombre(): String
+}
+class VentaDespachada <<State>> #E3F2FD ##1565C0 {
+  +anular(venta: Venta): void
+  +despachar(venta: Venta): void
+  +nombre(): String
+}
+class VentaAnulada <<State>> #E3F2FD ##1565C0 {
+  +anular(venta: Venta): void
+  +despachar(venta: Venta): void
+  +nombre(): String
+}
+
+Venta "1" o-right-> "1" EstadoVenta
+EstadoVenta <|.. VentaPendiente
+EstadoVenta <|.. VentaDespachada
+EstadoVenta <|.. VentaAnulada
+
+COL .. Venta : Context
+COL .. EstadoVenta : State
+COL .. VentaPendiente : ConcreteState
+
+note bottom of VentaPendiente
+  Único estado que permite cambios:
+  anular() pasa a VentaAnulada y
+  despachar() pasa a VentaDespachada.
+end note
+
+note bottom of VentaDespachada
+  Estados finales: anular() y
+  despachar() lanzan ESTADO_INVALIDO.
+end note
+
+note left of Venta
+  Venta delega en su estado y no
+  pregunta "¿en qué estado estoy?".
+  En la base de datos se guarda
+  nombre(); al cargar la venta se
+  reconstruye el objeto de estado.
+end note
+@enduml

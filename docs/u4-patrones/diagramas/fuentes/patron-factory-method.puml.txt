@@ -1,0 +1,97 @@
+@startuml
+title Patrón Factory Method - Perfil de Recursos Humanos según el rol de la cuenta
+allowmixing
+skinparam classAttributeIconSize 0
+skinparam dpi 130
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam linetype ortho
+skinparam ArrowColor #616161
+skinparam class {
+  BackgroundColor #FAFAFA
+  BorderColor #9E9E9E
+  FontColor #424242
+}
+skinparam note {
+  BackgroundColor #FFFDE7
+  BorderColor #BDBDBD
+  FontSize 11
+}
+<style>
+usecase {
+  LineStyle 6-4
+  LineColor #C2185B
+  BackGroundColor #FFFFFF
+  FontColor #C2185B
+  FontStyle bold
+}
+</style>
+
+usecase "Factory Method" as COL
+
+class FachadaPoliMarket <<Facade>> {
+  -fabricas: Map<RolUsuario, FabricaPerfil>
+  +registrarCuenta(idTercero: long, correo: String, clave: String, rol: RolUsuario): CuentaCreadaDto
+}
+
+abstract class FabricaPerfil <<Factory Method>> #FCE4EC ##C2185B {
+  -autenticacion: IAutenticacion
+  +crearCuenta(idTercero: long, correo: String, clave: String): CuentaCreadaDto
+  +{abstract} rol(): RolUsuario
+  #{abstract} crearPerfil(idTercero: long): Empleado
+}
+
+class FabricaVendedor <<Factory Method>> #FCE4EC ##C2185B {
+  +rol(): RolUsuario
+  #crearPerfil(idTercero: long): Empleado
+}
+class FabricaBodega <<Factory Method>> #FCE4EC ##C2185B {
+  +rol(): RolUsuario
+  #crearPerfil(idTercero: long): Empleado
+}
+class FabricaEntregas <<Factory Method>> #FCE4EC ##C2185B {
+  +rol(): RolUsuario
+  #crearPerfil(idTercero: long): Empleado
+}
+
+class Empleado {
+  -cargo: String
+  -estado: EstadoEmpleado
+}
+class Vendedor {
+  -codigoVendedor: String
+  -zona: String
+}
+
+FachadaPoliMarket "1" o--> "3" FabricaPerfil : una por rol
+FabricaPerfil <|-- FabricaVendedor
+FabricaPerfil <|-- FabricaBodega
+FabricaPerfil <|-- FabricaEntregas
+Empleado <|-- Vendedor
+FabricaVendedor ..> Vendedor : crea
+FabricaBodega ..> Empleado : crea
+FabricaEntregas ..> Empleado : crea
+
+COL .. FabricaPerfil : Creator
+COL .. FabricaVendedor : ConcreteCreator
+COL .. Empleado : Product
+COL .. Vendedor : ConcreteProduct
+
+note right of FabricaPerfil
+  crearCuenta() es igual para todos:
+  crea el usuario y llama a crearPerfil(),
+  que cada fábrica concreta implementa.
+end note
+
+note bottom of FabricaVendedor
+  Crea el Vendedor con
+  aval PENDIENTE.
+end note
+
+note left of FachadaPoliMarket
+  En la U2, registrarCuenta() tenía un
+  switch por rol. Ahora busca la fábrica
+  del rol en el mapa. Un rol nuevo es una
+  fábrica nueva, sin tocar la fachada.
+end note
+@enduml
