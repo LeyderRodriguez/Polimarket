@@ -1,0 +1,162 @@
+@startuml
+title PoliMarket - Diagrama de componentes UML con patrones GoF (Unidad 4)
+skinparam dpi 130
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam ArrowColor #616161
+skinparam componentStyle uml2
+skinparam nodesep 40
+skinparam ranksep 60
+' Lo heredado de la Unidad 2 va en gris; lo nuevo o modificado por un patrón va en color.
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #757575
+  FontColor #424242
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #757575
+}
+skinparam package {
+  BackgroundColor #F7F9FC
+  BorderColor #9E9E9E
+}
+skinparam note {
+  BackgroundColor #FFFDE7
+  BorderColor #BDBDBD
+  FontSize 11
+}
+
+package "Capa cliente" {
+  package "Cliente Web (Angular)" {
+    [UIVentas] as UIVEN
+    [UIEntregas] as UIENT
+  }
+  package "Cliente de escritorio (C++)" {
+    [UIRecursosHumanos] as UIRH
+    [UIBodega] as UIBOD
+  }
+}
+
+package "Capa de negocio" {
+  () "IPoliMarket\n(API REST)" as IPM
+  [FachadaPoliMarket\n<<Facade>>\n<<Factory Method>>] as FAC #FCE4EC
+  IPM - FAC
+
+  ' Proxy de protección: misma interfaz que Bodega, controla el acceso
+  () "IInventario\n(protegida)" as iINVP #F3E5F5
+  [ProxyInventarioAutorizado\n<<Proxy>>] as PRX #F3E5F5
+  iINVP -[#6A1B9A]- PRX
+
+  package "Componentes de área" {
+    () "IGestionPersonal" as iGP
+    () "IAutorizacion" as iAUT
+    [CompRecursosHumanos] as RH
+    iGP -- RH
+    iAUT -- RH
+
+    () "IClientes" as iCLI
+    () "IVentas" as iVEN
+    [CompVentas\n<<State>>\n<<Chain of Responsibility>>] as VEN #E3F2FD/FFF3E0
+    iCLI -- VEN
+    iVEN -- VEN
+
+    () "IEntregas" as iENT
+    [CompEntregas] as ENT
+    iENT -- ENT
+
+    () "IInventario" as iINV
+    [CompBodega\n(ReservaObservador)] as BOD #E8F5E9
+    iINV -- BOD
+
+    () "IProveedores" as iPRO
+    [CompProveedores] as PRO
+    iPRO -- PRO
+  }
+
+  package "Componentes transversales" {
+    () "IAutenticacion" as iAUTN
+    [CompSeguridad] as SEG
+    iAUTN -- SEG
+    () "ITerceros" as iTER
+    [CompTerceros] as TER
+    iTER -- TER
+    () "IPublicadorEventos" as iEVT #E8F5E9
+    [CompEventos\n<<Observer>>] as EVT #E8F5E9
+    iEVT -[#2E7D32]- EVT
+  }
+}
+
+' ---------------- Clientes -> fachada (sin cambios) ----------------
+UIRH ..> IPM
+UIVEN ..> IPM
+UIBOD ..> IPM
+UIENT ..> IPM
+
+' ---------------- Fachada ----------------
+FAC ..> iGP
+FAC ..> iAUT
+FAC ..> iCLI
+FAC ..> iVEN
+FAC ..> iENT
+FAC .[#6A1B9A].> iINVP
+FAC ..> iPRO
+FAC ..> iTER
+FAC ..> iAUTN
+
+' ---------------- Proxy ----------------
+PRX .[#6A1B9A].> iINV : <color:#6A1B9A>delega</color>
+PRX .[#6A1B9A].> iAUT : <color:#6A1B9A>verifica aval</color>
+
+' ---------------- Componentes de área ----------------
+VEN ..> iAUT
+VEN ..> iINV
+VEN .[#2E7D32].> iEVT : <color:#2E7D32>publica</color>
+BOD .[#2E7D32].> iEVT : <color:#2E7D32>se suscribe</color>
+ENT ..> iVEN
+BOD ..> iPRO
+
+RH ..> iTER
+VEN ..> iTER
+PRO ..> iTER
+
+note right of ENT
+  <b>Observer</b>: se eliminó la dependencia
+  CompEntregas ..> IInventario de la U2.
+  Al despachar, Ventas publica el evento
+  y Bodega consume la reserva.
+end note
+
+note bottom of VEN
+  <b>State</b>: ciclo de vida de la venta.
+  <b>Chain of Responsibility</b>: validaciones
+  al registrarla (aval, datos, cliente, productos).
+  Ambos son internos: no cambian interfaces.
+end note
+
+note left of PRX
+  <b>Proxy</b>: en la U2 la fachada usaba
+  IInventario directamente y verificaba
+  el aval en cada método. Ahora pasa por
+  el proxy, que lo verifica una sola vez.
+end note
+
+note left of FAC
+  <b>Factory Method</b>: una fábrica por rol
+  crea el perfil de RH al registrar una cuenta.
+  Es interno a la fachada.
+end note
+
+legend right
+  <b>Convenciones</b>
+  Línea continua: el componente provee la interfaz (lollipop).
+  Flecha punteada: el componente requiere la interfaz (<<use>>).
+  Sin color: igual que en la Unidad 2.
+  |<#E3F2FD> State |
+  |<#FFF3E0> Chain of Responsibility |
+  |<#E8F5E9> Observer |
+  |<#F3E5F5> Proxy |
+  |<#FCE4EC> Factory Method |
+  Una base PostgreSQL; cada componente tiene su propio esquema.
+endlegend
+@enduml

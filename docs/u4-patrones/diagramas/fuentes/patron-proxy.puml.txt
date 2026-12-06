@@ -1,0 +1,92 @@
+@startuml
+title Patrón Proxy de protección - Acceso al inventario solo con aval
+allowmixing
+skinparam classAttributeIconSize 0
+skinparam dpi 130
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam linetype ortho
+skinparam ArrowColor #616161
+skinparam class {
+  BackgroundColor #FAFAFA
+  BorderColor #9E9E9E
+  FontColor #424242
+}
+skinparam note {
+  BackgroundColor #FFFDE7
+  BorderColor #BDBDBD
+  FontSize 11
+}
+<style>
+usecase {
+  LineStyle 6-4
+  LineColor #6A1B9A
+  BackGroundColor #FFFFFF
+  FontColor #6A1B9A
+  FontStyle bold
+}
+</style>
+
+usecase "Proxy" as COL
+
+class FachadaPoliMarket <<Facade>> {
+  -inventario: IInventario
+  +listarDisponibilidad(): List<DisponibilidadDto>
+}
+
+interface IInventario {
+  +listarDisponibilidad(): List<DisponibilidadDto>
+  +consultarProductos(ids: Collection<Long>): List<ProductoDto>
+}
+
+class InventarioService {
+  +listarDisponibilidad(): List<DisponibilidadDto>
+  +consultarProductos(ids: Collection<Long>): List<ProductoDto>
+}
+
+class ProxyInventarioAutorizado <<Proxy>> #F3E5F5 ##6A1B9A {
+  -real: IInventario
+  -autorizacion: IAutorizacion
+  -sesion: SesionActual
+  +listarDisponibilidad(): List<DisponibilidadDto>
+  +consultarProductos(ids: Collection<Long>): List<ProductoDto>
+  -exigirAval(): void
+}
+
+interface IAutorizacion {
+  +estaAutorizado(idVendedor: long): boolean
+}
+
+interface SesionActual {
+  +esVendedor(): boolean
+  +idVendedor(): long
+}
+
+FachadaPoliMarket --> IInventario : usa
+IInventario <|.. InventarioService
+IInventario <|.. ProxyInventarioAutorizado
+ProxyInventarioAutorizado --> InventarioService : real
+ProxyInventarioAutorizado ..> IAutorizacion : verifica aval
+ProxyInventarioAutorizado ..> SesionActual
+
+COL .. FachadaPoliMarket : Client
+COL .. IInventario : Subject
+COL .. InventarioService : RealSubject
+COL .. ProxyInventarioAutorizado : Proxy
+
+note bottom of ProxyInventarioAutorizado
+  Cada método llama a exigirAval() y luego
+  delega en el inventario real. Si el usuario
+  es VENDEDOR sin aval APROBADO, lanza
+  SIN_PERMISO. Los demás roles pasan directo.
+end note
+
+note left of FachadaPoliMarket
+  En la U2 la fachada llamaba a
+  exigirAvalSiEsVendedor() en 6 métodos
+  (inventario, clientes y terceros).
+  Ahora usa IInventario como siempre y
+  no sabe que hay un control. Los proxies
+  de IClientes e ITerceros son iguales.
+end note
+@enduml

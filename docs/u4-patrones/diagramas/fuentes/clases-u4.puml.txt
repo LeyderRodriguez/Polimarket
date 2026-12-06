@@ -1,0 +1,184 @@
+@startuml
+title PoliMarket - Vista general de clases con patrones GoF (Unidad 4)
+' Vista general: solo nombres de clase. El detalle de atributos y métodos
+' de cada patrón está en su diagrama propio (diagramas/patrones).
+skinparam packageStyle rectangle
+skinparam dpi 130
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName Arial
+skinparam nodesep 30
+skinparam ranksep 45
+skinparam class {
+  BackgroundColor #FAFAFA
+  BorderColor #9E9E9E
+  FontColor #424242
+  StereotypeFontColor #212121
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #757575
+  FontColor #212121
+}
+skinparam ArrowColor #757575
+hide members
+
+package "Fachada" {
+  class FachadaPoliMarket <<Facade>>
+  class ProxyInventarioAutorizado <<Proxy>> #F3E5F5 ##6A1B9A
+}
+
+package "Terceros" {
+  class Tercero
+  abstract class RolTercero
+}
+
+package "Seguridad" {
+  class Usuario
+}
+
+package "Ventas" {
+  class VentasService
+  class Venta
+  class DetalleVenta
+  class Cliente
+  interface EstadoVenta <<State>> #E3F2FD ##1565C0
+  class VentaPendiente <<State>> #E3F2FD ##1565C0
+  class VentaDespachada <<State>> #E3F2FD ##1565C0
+  class VentaAnulada <<State>> #E3F2FD ##1565C0
+  abstract class ValidadorVenta <<CoR>> #FFF3E0 ##E65100
+  class ValidarAval <<CoR>> #FFF3E0 ##E65100
+  class ValidarDatos <<CoR>> #FFF3E0 ##E65100
+  class ValidarCliente <<CoR>> #FFF3E0 ##E65100
+  class ValidarProductos <<CoR>> #FFF3E0 ##E65100
+}
+
+package "Recursos Humanos" {
+  interface IAutorizacion
+  class Empleado
+  class Vendedor
+  class AvalRH
+  abstract class FabricaPerfil <<Factory Method>> #FCE4EC ##C2185B
+  class FabricaVendedor <<Factory Method>> #FCE4EC ##C2185B
+  class FabricaBodega <<Factory Method>> #FCE4EC ##C2185B
+  class FabricaEntregas <<Factory Method>> #FCE4EC ##C2185B
+}
+
+package "Eventos (compartido)" {
+  class PublicadorEventos <<Observer>> #E8F5E9 ##2E7D32
+  interface ObservadorVenta <<Observer>> #E8F5E9 ##2E7D32
+  abstract class EventoVenta <<Observer>> #E8F5E9 ##2E7D32
+  class VentaDespachadaEvento <<Observer>> #E8F5E9 ##2E7D32
+  class VentaAnuladaEvento <<Observer>> #E8F5E9 ##2E7D32
+}
+
+package "Bodegas" {
+  interface IInventario
+  class InventarioService
+  class ReservaObservador <<Observer>> #E8F5E9 ##2E7D32
+  class ReservaInventario
+  class DetalleReserva
+  class Bodega
+  class Existencia
+  class Producto
+  class MovimientoInventario
+  class Compra
+  class DetalleCompra
+}
+
+package "Proveedores" {
+  class Proveedor
+  class ProductoSuministrado
+}
+
+package "Entregas" {
+  class Entrega
+}
+
+' ---------------- Modelo de la Unidad 2 ----------------
+Tercero *-- RolTercero
+RolTercero <|-- Empleado
+RolTercero <|-- Cliente
+RolTercero <|-- Proveedor
+Empleado <|-- Vendedor
+Vendedor -- AvalRH
+Usuario ..> Tercero
+
+Venta --> Vendedor
+Venta --> Cliente
+Venta *-- DetalleVenta
+DetalleVenta --> Producto
+
+Bodega *-- Existencia
+Existencia --> Producto
+Bodega -- MovimientoInventario
+MovimientoInventario --> Producto
+Bodega -- Compra
+Compra *-- DetalleCompra
+DetalleCompra --> Producto
+ReservaInventario *-- DetalleReserva
+DetalleReserva --> Producto
+Compra --> Proveedor
+Proveedor *-- ProductoSuministrado
+
+Venta <-- Entrega
+Entrega --> MovimientoInventario
+
+' ---------------- Patrones de la Unidad 4 ----------------
+' State
+Venta --> EstadoVenta
+EstadoVenta <|.. VentaPendiente
+EstadoVenta <|.. VentaDespachada
+EstadoVenta <|.. VentaAnulada
+
+' Chain of Responsibility
+VentasService --> Venta
+VentasService --> ValidadorVenta
+ValidadorVenta --> ValidadorVenta : siguiente
+ValidadorVenta <|-- ValidarAval
+ValidadorVenta <|-- ValidarDatos
+ValidadorVenta <|-- ValidarCliente
+ValidadorVenta <|-- ValidarProductos
+ValidarAval ..> IAutorizacion
+
+' Observer
+VentasService --> PublicadorEventos : publica
+PublicadorEventos o--> ObservadorVenta : notifica
+ObservadorVenta ..> EventoVenta
+EventoVenta <|-- VentaDespachadaEvento
+EventoVenta <|-- VentaAnuladaEvento
+ObservadorVenta <|.. ReservaObservador
+ReservaObservador ..> ReservaInventario
+
+' Proxy
+FachadaPoliMarket --> IInventario
+IInventario <|.. ProxyInventarioAutorizado
+IInventario <|.. InventarioService
+ProxyInventarioAutorizado --> InventarioService : delega
+ProxyInventarioAutorizado ..> IAutorizacion
+
+' Factory Method
+FachadaPoliMarket --> FabricaPerfil
+FabricaPerfil <|-- FabricaVendedor
+FabricaPerfil <|-- FabricaBodega
+FabricaPerfil <|-- FabricaEntregas
+FabricaVendedor ..> Vendedor : crea
+FabricaBodega ..> Empleado : crea
+FabricaEntregas ..> Empleado : crea
+FabricaPerfil ..> Usuario : crea
+
+' ---------------- Guías de acomodo (no son relaciones UML) ----------------
+VentaDespachada -[hidden]down-> PublicadorEventos
+VentaAnulada -[hidden]down-> Entrega
+
+legend bottom left
+  <b>Convenciones</b>
+  |<#FAFAFA> Clases del modelo de la Unidad 2 |
+  |<#E3F2FD> State |
+  |<#FFF3E0> Chain of Responsibility (CoR) |
+  |<#E8F5E9> Observer |
+  |<#F3E5F5> Proxy |
+  |<#FCE4EC> Factory Method |
+  Atributos y métodos: ver el diagrama de cada patrón.
+endlegend
+@enduml

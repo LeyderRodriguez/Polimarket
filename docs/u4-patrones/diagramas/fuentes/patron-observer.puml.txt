@@ -1,0 +1,106 @@
+@startuml
+title Patrón Observer - Ventas avisa y Bodega reacciona
+allowmixing
+skinparam classAttributeIconSize 0
+skinparam dpi 130
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam linetype ortho
+skinparam ArrowColor #616161
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #FAFAFA
+  BorderColor #9E9E9E
+  FontColor #424242
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #9E9E9E
+}
+skinparam note {
+  BackgroundColor #FFFDE7
+  BorderColor #BDBDBD
+  FontSize 11
+}
+<style>
+usecase {
+  LineStyle 6-4
+  LineColor #2E7D32
+  BackGroundColor #FFFFFF
+  FontColor #2E7D32
+  FontStyle bold
+}
+</style>
+
+usecase "Observer" as COL
+
+package "Ventas" {
+  class VentasService {
+    -publicador: PublicadorEventos
+    +anular(idVenta: long, idVendedor: long): VentaDto
+    +marcarDespachada(idVenta: long, idUsuario: long): VentaPendienteDto
+  }
+}
+
+package "Eventos (compartido)" {
+  class PublicadorEventos <<Observer>> #E8F5E9 ##2E7D32 {
+    -observadores: List<ObservadorVenta>
+    +suscribir(observador: ObservadorVenta): void
+    +publicar(evento: EventoVenta): void
+  }
+  interface ObservadorVenta <<Observer>> #E8F5E9 ##2E7D32 {
+    +notificar(evento: EventoVenta): void
+  }
+  abstract class EventoVenta <<Observer>> #E8F5E9 ##2E7D32 {
+    -idVenta: long
+    -fecha: Instant
+  }
+  class VentaDespachadaEvento <<Observer>> #E8F5E9 ##2E7D32 {
+    -idUsuario: long
+  }
+  class VentaAnuladaEvento <<Observer>> #E8F5E9 ##2E7D32
+}
+
+package "Bodegas" {
+  class ReservaObservador <<Observer>> #E8F5E9 ##2E7D32 {
+    +notificar(evento: EventoVenta): void
+  }
+  class ReservaInventario {
+    -idVenta: long
+    -estado: EstadoReserva
+    +consumir(): void
+    +liberar(): void
+  }
+}
+
+VentasService --> PublicadorEventos : publica
+PublicadorEventos "1" o--> "0..*" ObservadorVenta : notifica
+ObservadorVenta ..> EventoVenta
+EventoVenta <|-- VentaDespachadaEvento
+EventoVenta <|-- VentaAnuladaEvento
+ObservadorVenta <|.. ReservaObservador
+ReservaObservador ..> ReservaInventario : consume / libera
+
+COL .. PublicadorEventos : Subject
+COL .. ObservadorVenta : Observer
+COL .. ReservaObservador : ConcreteObserver
+
+note right of ReservaObservador
+  VentaDespachadaEvento → consumir()
+  VentaAnuladaEvento → liberar()
+end note
+
+note bottom of PublicadorEventos
+  Notificación síncrona y en la misma
+  transacción: si Bodega falla, también
+  se revierte el cambio en Ventas.
+end note
+
+note left of VentasService
+  En la U2, Entregas llamaba a Ventas
+  y luego a Bodega. Ahora Ventas solo
+  publica el evento: Entregas ya no
+  depende de IInventario y Bodega no
+  depende de Ventas.
+end note
+@enduml

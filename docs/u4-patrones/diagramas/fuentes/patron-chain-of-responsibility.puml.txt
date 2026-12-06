@@ -1,0 +1,98 @@
+@startuml
+title Patrón Chain of Responsibility - Validaciones al registrar una venta
+allowmixing
+skinparam classAttributeIconSize 0
+skinparam dpi 130
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam linetype ortho
+skinparam ArrowColor #616161
+skinparam class {
+  BackgroundColor #FAFAFA
+  BorderColor #9E9E9E
+  FontColor #424242
+}
+skinparam note {
+  BackgroundColor #FFFDE7
+  BorderColor #BDBDBD
+  FontSize 11
+}
+<style>
+usecase {
+  LineStyle 6-4
+  LineColor #E65100
+  BackGroundColor #FFFFFF
+  FontColor #E65100
+  FontStyle bold
+}
+</style>
+
+usecase "Chain of\nResponsibility" as COL
+
+class VentasService {
+  -validador: ValidadorVenta
+  +registrar(idVendedor: long, venta: NuevaVenta): VentaDto
+}
+
+abstract class ValidadorVenta <<CoR>> #FFF3E0 ##E65100 {
+  -siguiente: ValidadorVenta
+  +enlazar(siguiente: ValidadorVenta): ValidadorVenta
+  +validar(idVendedor: long, venta: NuevaVenta): void
+  #{abstract} comprobar(idVendedor: long, venta: NuevaVenta): void
+}
+
+class ValidarAval <<CoR>> #FFF3E0 ##E65100 {
+  -autorizacion: IAutorizacion
+  #comprobar(idVendedor, venta): void
+}
+class ValidarDatos <<CoR>> #FFF3E0 ##E65100 {
+  #comprobar(idVendedor, venta): void
+}
+class ValidarCliente <<CoR>> #FFF3E0 ##E65100 {
+  -clientes: IClientes
+  #comprobar(idVendedor, venta): void
+}
+class ValidarProductos <<CoR>> #FFF3E0 ##E65100 {
+  -inventario: IInventario
+  #comprobar(idVendedor, venta): void
+}
+
+interface IAutorizacion {
+  +estaAutorizado(idVendedor: long): boolean
+}
+interface IClientes {
+  +consultarCliente(idCliente: long): Optional<ClienteDto>
+}
+interface IInventario {
+  +consultarProductos(ids: Collection<Long>): List<ProductoDto>
+}
+
+VentasService --> "1" ValidadorVenta : primer eslabón
+ValidadorVenta --> "0..1" ValidadorVenta : siguiente
+ValidadorVenta <|-- ValidarAval
+ValidadorVenta <|-- ValidarDatos
+ValidadorVenta <|-- ValidarCliente
+ValidadorVenta <|-- ValidarProductos
+ValidarAval ..> IAutorizacion
+ValidarCliente ..> IClientes
+ValidarProductos ..> IInventario
+
+COL .. VentasService : Client
+COL .. ValidadorVenta : Handler
+COL .. ValidarAval : ConcreteHandler
+
+note right of VentasService
+  validar() ejecuta comprobar() y, si no
+  falla, pasa la solicitud al siguiente.
+  El primer eslabón que falla lanza una
+  ExcepcionNegocio y corta la cadena.
+end note
+
+note bottom of ValidarDatos
+  Orden de la cadena:
+  Aval → Datos → Cliente → Productos.
+  Reemplaza la nota de la U2 sobre Venta.
+  La reserva en Bodega sigue siendo la
+  garantía final de disponibilidad.
+end note
+@enduml
